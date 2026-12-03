@@ -63,6 +63,14 @@ export const people = sqliteTable(
     handle: text('handle').notNull(),
     name: text('name').notNull(),
     clientId: text('client_id'),
+    /** Profile (ADR 0006). All optional. */
+    role: text('role'),
+    org: text('org'),
+    location: text('location'),
+    /** IANA zone, for example America/Chicago. */
+    timezone: text('timezone'),
+    email: text('email'),
+    url: text('url'),
   },
   (t) => [uniqueIndex('people_handle').on(t.handle)],
 );
@@ -84,6 +92,10 @@ export const commitments = sqliteTable(
     renegotiatedCount: integer('renegotiated_count').notNull().default(0),
     lastNudgedAt: text('last_nudged_at'),
     notes: text('notes'),
+    /** ADR 0006: when to remind (UTC instant), a message to send, and whether a reply makes it moot. */
+    remindAt: text('remind_at'),
+    draft: text('draft'),
+    unlessReply: integer('unless_reply', { mode: 'boolean' }).notNull().default(false),
     closedAt: text('closed_at'),
   },
   (t) => [uniqueIndex('commitments_ref').on(t.refNo), index('commitments_open').on(t.status, t.dueOn)],
@@ -259,6 +271,81 @@ export const pushSubscriptions = sqliteTable(
     lastUsedAt: text('last_used_at'),
   },
   (t) => [uniqueIndex('push_subscriptions_endpoint').on(t.endpoint)],
+);
+
+// ---- People (ADR 0006) ----
+
+export const STAGES = ['new', 'contacted', 'accepted', 'replied', 'meeting', 'met', 'closed'] as const;
+
+/** A person's place in one project. The id is `<personId>:<projectId>`, so linking twice is an upsert. */
+export const personProjects = sqliteTable(
+  'person_projects',
+  {
+    ...base(),
+    personId: text('person_id').notNull(),
+    projectId: text('project_id').notNull(),
+    stage: text('stage', { enum: STAGES }).notNull().default('new'),
+  },
+  (t) => [index('person_projects_project').on(t.projectId)],
+);
+
+export const interactions = sqliteTable(
+  'interactions',
+  {
+    ...base(),
+    refNo: integer('ref_no').notNull(),
+    personId: text('person_id').notNull(),
+    projectId: text('project_id'),
+    /** When it happened (UTC instant). */
+    at: text('at').notNull(),
+    channel: text('channel').notNull().default('other'),
+    direction: text('direction', { enum: ['in', 'out', 'note'] }).notNull().default('note'),
+    summary: text('summary').notNull(),
+    body: text('body'),
+  },
+  (t) => [uniqueIndex('interactions_ref').on(t.refNo), index('interactions_person').on(t.personId, t.at)],
+);
+
+export const resources = sqliteTable(
+  'resources',
+  {
+    ...base(),
+    refNo: integer('ref_no').notNull(),
+    projectId: text('project_id'),
+    title: text('title').notNull(),
+    /** A link or a file path. Keel records it and never opens or uploads it. */
+    location: text('location'),
+  },
+  (t) => [uniqueIndex('resources_ref').on(t.refNo)],
+);
+
+export const shares = sqliteTable(
+  'shares',
+  {
+    ...base(),
+    resourceId: text('resource_id').notNull(),
+    personId: text('person_id').notNull(),
+    sharedAt: text('shared_at').notNull(),
+  },
+  (t) => [index('shares_person').on(t.personId)],
+);
+
+export const meetings = sqliteTable(
+  'meetings',
+  {
+    ...base(),
+    refNo: integer('ref_no').notNull(),
+    personId: text('person_id').notNull(),
+    projectId: text('project_id'),
+    title: text('title').notNull(),
+    startsAt: text('starts_at').notNull(),
+    /** The other side's zone, to show their local time. */
+    timezone: text('timezone'),
+    minutes: integer('minutes').notNull().default(30),
+    link: text('link'),
+    status: text('status', { enum: ['proposed', 'confirmed', 'held', 'missed', 'cancelled'] }).notNull().default('proposed'),
+  },
+  (t) => [uniqueIndex('meetings_ref').on(t.refNo), index('meetings_start').on(t.status, t.startsAt)],
 );
 
 /**

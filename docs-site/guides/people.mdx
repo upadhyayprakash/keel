@@ -1,0 +1,69 @@
+---
+title: "People and follow-ups"
+description: "Keep a timeline for each person, record what you shared, plan meetings across time zones and never chase someone who already replied."
+---
+
+Keel keeps what happens with each person you talk to about a project. Needs Keel 0.6.0 or newer.
+
+## A person
+
+```bash
+keel person set @asha name:"Asha Rao" role:"CEO" org:"Acme" tz:America/Chicago url:https://example.com/asha +acme/website
+keel person @asha          # the brief: profile, meetings, next actions, timeline, what you shared
+keel who +acme             # everyone for a client: stage, last contact, what's next
+```
+
+Each person has a stage per project: `new`, `contacted`, `accepted`, `replied`, `meeting`, `met`, `closed`. Messages and meetings move it forward by themselves. Set it by hand with `stage:`.
+
+## The timeline
+
+```bash
+keel log @asha "sent a connection note" dir:out via:linkedin at:"yesterday 9pm"
+keel log @asha "offered Saturday" dir:in via:linkedin text:"Sure, maybe Saturday works best"
+keel log rm n3             # remove a wrong entry
+```
+
+`dir:in` is from them, `dir:out` is from you, and the default is a note. For long text with quotes or line breaks, use `textfile:/path/to/message.txt`.
+
+## What you shared
+
+```bash
+keel res add "Demo video" link:~/demo.mp4 +acme/website
+keel share r1 @asha via:email
+keel res ls
+```
+
+Keel records the link or path. It never opens or uploads the file.
+
+## Meetings
+
+```bash
+keel meet @asha "Intro call" at:"sat 9am" tz:central for:20 link:https://meet.google.com/abc-defg-hij
+keel meet confirm m1
+keel meet set m1 at:"sat 10am"
+keel meet held m1          # or missed, cancel
+```
+
+Without `tz:`, the time is yours. With it, the time is read in their zone. Keel shows both.
+
+## Follow-ups with a time and a draft
+
+```bash
+keel owe "send the follow-up" @asha +acme/website remind:"fri 7:30pm" draft:"Does 9am Saturday work?" --unless-reply
+```
+
+- `remind:` sets a time of day. The due date follows from it.
+- `draft:` (or `draftfile:`) keeps the message with the task. Keel never sends it.
+- `--unless-reply` drops the task when you log a `dir:in` message from that person, and tells you.
+
+## Reminders in your calendar
+
+```bash
+keel ics out:~/keel.ics
+```
+
+The file holds upcoming meetings (alerts 60 and 10 minutes before) and timed follow-ups (alert at the time, with the draft). Import it into your calendar. After changes, write it and import it again: events keep their ids. Some calendar apps don't delete a cancelled event on import, so delete it by hand if it stays.
+
+## From Claude Code
+
+With the [plugin](/guides/claude), say what happened or paste a chat screenshot: "log this and remind me Friday at 7:30pm to follow up if they don't answer". `/keel:people` shows you what it will save before saving messages it read from a screenshot.

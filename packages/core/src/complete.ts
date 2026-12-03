@@ -35,7 +35,9 @@ type Choice = [insert: string, detail?: string];
 const WORDS: Record<string, Choice[][]> = {
   client: [[['new', 'add a client'], ['rename', 'change name or slug'], ['archive', 'hide, keep everything'], ['unarchive', 'bring back'], ['delete', 'remove with its projects'], ['ls', 'list']]],
   project: [[['new', 'add a project'], ['delete', 'remove with its commitments'], ['ls', 'list']]],
-  person: [[['rename', 'set a display name'], ['merge', 'fold a duplicate into another'], ['ls', 'list']]],
+  meet: [[['ls', 'planned meetings'], ['confirm', 'they agreed'], ['held', 'it happened'], ['missed', 'it did not'], ['cancel', 'call it off'], ['set', 'change time or link']]],
+  res: [[['add', 'record a file or link'], ['ls', 'what you have'], ['set', 'rename or relink'], ['rm', 'remove the record']]],
+  person: [[['set', 'edit a profile'], ['rename', 'set a display name'], ['merge', 'fold a duplicate into another'], ['ls', 'list']]],
   ls: [[['owe', 'what you owe'], ['wait', "what you're waiting on"], ['overdue', 'late'], ['done', 'closed'], ['inbox', 'not sorted yet']]],
   summary: [[['week', 'this week'], ['day', 'today'], ['last', 'last week']]],
   theme: [[['light'], ['dark'], ['auto', 'follow the terminal or OS']]],
@@ -98,7 +100,7 @@ export async function suggest(k: Store, input: string): Promise<Omit<Completion,
 
   // Tokens that mean the same thing in every command.
   if (current.startsWith('@')) {
-    add(await people(cmd !== 'wait' && cmd !== 'person'));
+    add(await people(!['wait', 'person', 'log', 'meet', 'share', 'ics'].includes(cmd)));
     return done();
   }
   if (current.startsWith('+')) {

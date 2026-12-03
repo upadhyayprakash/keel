@@ -95,6 +95,9 @@ export function commitmentData(v: CommitmentView) {
     lastNudgedAt: c.lastNudgedAt,
     createdAt: c.createdAt,
     closedAt: c.closedAt,
+    remindAt: c.remindAt,
+    draft: c.draft,
+    unlessReply: c.unlessReply,
   };
 }
 

@@ -70,9 +70,9 @@ describe('the migration', () => {
       // The migrations as they were before lists: everything up to 0004.
       const old = join(dir, 'drizzle');
       cpSync(fileURLToPath(new URL('../drizzle', import.meta.url)), old, { recursive: true });
-      rmSync(join(old, '0005_lists.sql'));
       const journal = JSON.parse(readFileSync(join(old, 'meta', '_journal.json'), 'utf8'));
-      journal.entries = journal.entries.filter((e: { tag: string }) => !e.tag.includes('lists'));
+      for (const e of journal.entries.slice(5) as Array<{ tag: string }>) rmSync(join(old, `${e.tag}.sql`));
+      journal.entries = journal.entries.slice(0, 5);
       writeFileSync(join(old, 'meta', '_journal.json'), JSON.stringify(journal));
 
       const { db, client } = openDb({ url: `file:${join(dir, 'keel.db')}` });

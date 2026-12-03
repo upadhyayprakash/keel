@@ -7,6 +7,9 @@ import { KeelError } from '../errors';
 import { parseRef } from '../parse';
 import type { CommitmentView, Store } from '../store';
 import { listGoals } from '../goals';
+import { contacts, inScope, meetingsFor, peopleById } from '../people';
+import { formatWhen, localDay } from '../zones';
+import { meetingData, meetingRow } from './people';
 import { goalRow, nextStepLine, showGoal } from './goals';
 import { listLists, listRef, progressOf } from '../lists';
 import { showList } from './lists';
@@ -58,6 +61,22 @@ export const today: Command = {
     const dueWait = notFocused.filter((v) => v.c.direction === 'wait' && v.c.dueOn <= day);
     const soon = notFocused.filter((v) => v.c.direction === 'owe' && v.c.dueOn > day && v.c.dueOn <= addDays(day, 3));
 
+    // Meetings from yesterday on that still need an outcome, and the week ahead (ADR 0006).
+    const paths = new Map((await k.listProjects()).map((pv) => [pv.project.id, pv.path]));
+    const names = await peopleById(k);
+    const meetings = (await meetingsFor(k)).filter(
+      (m) => (m.status === 'proposed' || m.status === 'confirmed') && localDay(m.startsAt) <= addDays(day, 7) && inScope(m.projectId ? paths.get(m.projectId) : undefined, scope),
+    );
+    if (meetings.length) out.push(blank(), heading('MEETINGS', 'accent'), table(meetings.map((m) => meetingRow(m, names.get(m.personId), day))));
+    const timed = open.filter((v) => v.c.remindAt && localDay(v.c.remindAt) <= addDays(day, 1));
+    if (timed.length) {
+      out.push(
+        blank(),
+        heading('REMINDERS · TODAY AND TOMORROW', 'accent'),
+        table(timed.map((v) => [s(`c${v.c.refNo}`, 'muted', { ref: `c${v.c.refNo}` }), s(formatWhen(v.c.remindAt!, day)), s(v.c.title), s(`@${v.person}`, 'muted'), ...(v.c.draft ? [s('draft ready', 'accent')] : []), ...(v.c.unlessReply ? [s('only if no reply', 'muted')] : [])])),
+      );
+    }
+
     const section = (title: string, tone: Tone | undefined, rows: CommitmentView[]) => {
       if (rows.length === 0) return;
       out.push(blank(), heading(title, tone), table(rows.map((v) => commitmentRow(v, day))));
@@ -76,6 +95,11 @@ export const today: Command = {
     const quiet = await quietProjects(k, open, scope);
     if (quiet.length) {
       out.push(blank(), heading('GOING QUIET'), table(quiet.map((q) => q.row)));
+    }
+
+    const quietPeople = (await contacts(k, scope)).filter((c) => c.quiet);
+    if (quietPeople.length) {
+      out.push(blank(), heading('PEOPLE GOING QUIET'), table(quietPeople.map((c) => [s(`@${c.person.handle}`, 'accent'), s(c.person.name), s(`no contact for ${c.quietDays}d`, 'muted')])));
     }
 
     // Friday to Sunday, until this week's review is done.
@@ -113,6 +137,9 @@ export const today: Command = {
         comingUp: soon.map(commitmentData),
         goingQuiet: quiet.map((q) => q.data),
         goals: goals.map(goalData),
+        meetings: meetings.map((m) => meetingData(m, names.get(m.personId)?.handle ?? '?', m.projectId ? (paths.get(m.projectId) ?? null) : null)),
+        reminders: timed.map(commitmentData),
+        quietPeople: quietPeople.map((c) => ({ handle: c.person.handle, project: c.project?.path ?? null, quietDays: c.quietDays })),
       }),
     );
     return out;
@@ -217,11 +244,14 @@ export const show: Command = {
             [s('source', 'muted'), c.sourceRef ? s(`${c.source} · open link`, 'accent', { href: c.sourceRef }) : s(c.source)],
             ...(c.renegotiatedCount ? [[s('renegotiated', 'muted'), s(`${c.renegotiatedCount}x`)]] : []),
             ...(c.lastNudgedAt ? [[s('last nudged', 'muted'), s(formatDay(c.lastNudgedAt.slice(0, 10), day))]] : []),
+            ...(c.remindAt ? [[s('reminder', 'muted'), s(formatWhen(c.remindAt, day))]] : []),
+            ...(c.unlessReply ? [[s('condition', 'muted'), s('only if they have not replied')]] : []),
             ...(c.tags ? [[s('tags', 'muted'), s(c.tags.split(' ').map((x) => `#${x}`).join(' '))]] : []),
           ],
           2,
         ),
       ];
+      if (c.draft) out.push(blank(), heading('DRAFT', 'muted'), ...c.draft.split('\n').map((text) => line([s('│ ', 'muted'), s(text)], 2)));
       const events = await k.eventsFor(c.id);
       return [
         ...out,

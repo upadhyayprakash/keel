@@ -1,5 +1,8 @@
 import { data, hint, ok, s, type Span } from '../blocks';
 import { formatDay, parseDue } from '../dates';
+import { linkQueries } from '../people';
+import { formatWhen, localDay, parseWhen, parseZone } from '../zones';
+import { longText } from './people';
 import * as t from '../db/schema';
 import { KeelError } from '../errors';
 import type { Parsed } from '../parse';
@@ -17,6 +20,18 @@ export interface CommitmentInput {
   source: Source;
   sourceRef: string | null;
   tags: string[];
+  /** ADR 0006: a reminder instant, and whether their reply makes this moot. */
+  remindAt?: string | null;
+  unlessReply?: boolean;
+  draft?: string | null;
+}
+
+/** `remind:"fri 7:30pm"` as an instant, in your zone unless tz: is given. */
+export function readRemind(k: Store, p: Parsed): string | null {
+  if (!p.kv.remind) return null;
+  const at = parseWhen(p.kv.remind, k.now(), { zone: p.kv.tz ? parseZone(p.kv.tz) : null, forward: true, needTime: true });
+  if (at < k.iso()) throw new KeelError('That reminder time has passed.');
+  return at;
 }
 
 /** Validates owe/wait input. Shared by owe, wait, meeting, triage and the live preview. */
@@ -27,12 +42,15 @@ export async function readCommitment(k: Store, p: Parsed, direction: Direction):
   if (p.people.length === 0) throw new KeelError(direction === 'owe' ? 'Who do you owe it to? Add @name.' : 'Who owes it to you? Add @name.', `Example: ${example}`);
   if (p.people.length > 1) throw new KeelError('One person per commitment.', 'Split it into one commitment per person.');
   if (direction === 'wait' && isSelf(p.people[0]!)) throw new KeelError("You can't wait on yourself.", `For something you'll do yourself: owe <what> @${SELF} due:<when>`);
-  if (!p.kv.due) throw new KeelError('When is it due? Add due:<when>.', 'Examples: due:thu, due:tomorrow, due:+3d, due:2026-10-20');
-  const dueOn = parseDue(p.kv.due, k.now());
+  const remindAt = readRemind(k, p);
+  if (!p.kv.due && !remindAt) throw new KeelError('When is it due? Add due:<when>.', 'Examples: due:thu, due:tomorrow, due:+3d, due:2026-10-20');
+  const dueOn = p.kv.due ? parseDue(p.kv.due, k.now()) : localDay(remindAt!);
   if (!dueOn) throw new KeelError(`Can't read the date "${p.kv.due}".`, 'Examples: due:thu, due:tomorrow, due:+3d, due:2026-10-20');
   const project = await k.projectFromArgs(p);
   const { source, sourceRef } = parseSource(p.kv.from);
-  return { title, handle: p.people[0]!, dueOn, project, source, sourceRef, tags: p.tags };
+  const unlessReply = p.flags.has('unless-reply');
+  if (unlessReply && (direction !== 'owe' || isSelf(p.people[0]!))) throw new KeelError('--unless-reply is for something you would send someone.', 'Example: owe follow up @ravi due:tue --unless-reply');
+  return { title, handle: p.people[0]!, dueOn, project, source, sourceRef, tags: p.tags, remindAt, unlessReply };
 }
 
 type PersonCache = Map<string, { id: string; name: string }>;
@@ -72,6 +90,9 @@ export async function commitmentQueries(
       source,
       sourceRef: input.sourceRef,
       tags: input.tags.length ? input.tags.join(' ') : null,
+      remindAt: input.remindAt ?? null,
+      draft: input.draft ?? null,
+      unlessReply: input.unlessReply ?? false,
     }),
     k.event('commitment', id, 'created', { direction, dueOn: input.dueOn, source }),
   );
@@ -94,11 +115,18 @@ function commitmentCommand(direction: Direction): Command {
     usage: `${direction} <what> @who due:<when> [+client/project] [from:meeting|slack:<link>] [#tag]`,
     summary: direction === 'owe' ? 'New "I owe" commitment' : 'New "waiting on" commitment',
     async run(k, p) {
-      const input = await readCommitment(k, p, direction);
+      const input = { ...(await readCommitment(k, p, direction)), draft: (await longText(p, 'draft')) ?? null };
       const refNo = await k.nextRef(t.commitments);
-      const created = await commitmentQueries(k, input, direction, refNo);
-      await k.batch(created.queries);
-      return [ok(createdLine(created.ref, direction, created.personName, input, k.today())), data(commitmentData(await k.commitmentByRef(refNo)))];
+      const cache = new Map<string, { id: string; name: string }>();
+      const created = await commitmentQueries(k, input, direction, refNo, cache);
+      // Something owed to a person about a project puts them on that project (ADR 0006).
+      const link = input.project && !isSelf(input.handle) ? await linkQueries(k, cache.get(input.handle)!.id, input.project.project.id) : null;
+      await k.batch([...created.queries, ...(link?.queries ?? [])]);
+      return [
+        ok(createdLine(created.ref, direction, created.personName, input, k.today())),
+        ...(input.remindAt ? [hint(`Reminder ${formatWhen(input.remindAt, k.today())}${input.unlessReply ? ', only if no reply' : ''}. For calendar alerts: ics out:~/keel.ics`)] : []),
+        data(commitmentData(await k.commitmentByRef(refNo))),
+      ];
     },
   };
 }

@@ -1,3 +1,5 @@
+import { linkQueries, linksOf, onePerson } from '../people';
+import { setPerson, showPerson } from './people';
 import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { data, heading, hint, ok, s, table, warn, type Block } from '../blocks';
 import { weekStart } from '../dates';
@@ -256,11 +258,13 @@ interface Plan {
   resumeNotes: number;
   inboxItems: number;
   lists: number;
+  /** Timeline entries, meetings and resources (ADR 0006). */
+  people: number;
 }
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 const describePlan = (plan: Plan) => {
-  const parts = [plural(plan.commitments, 'commitment'), plural(plan.resumeNotes, 'resume note'), plural(plan.inboxItems, 'inbox item'), ...(plan.lists ? [`${plural(plan.lists, 'list')} (with their items)`] : [])];
+  const parts = [plural(plan.commitments, 'commitment'), plural(plan.resumeNotes, 'resume note'), plural(plan.inboxItems, 'inbox item'), ...(plan.lists ? [`${plural(plan.lists, 'list')} (with their items)`] : []), ...(plan.people ? [plural(plan.people, 'timeline, meeting or resource record')] : [])];
   return `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`;
 };
 
@@ -272,13 +276,19 @@ function confirmStep(summary: string, name: string) {
 }
 
 async function deletionPlan(k: Store, projectIds: string[]): Promise<Plan> {
-  if (projectIds.length === 0) return { commitments: 0, resumeNotes: 0, inboxItems: 0, lists: 0 };
+  if (projectIds.length === 0) return { commitments: 0, resumeNotes: 0, inboxItems: 0, lists: 0, people: 0 };
   const live = <T extends typeof t.commitments | typeof t.resumeNotes | typeof t.inboxItems>(table: T) =>
     k.db
       .select({ id: table.id })
       .from(table as typeof t.commitments)
       .where(and(inArray((table as typeof t.commitments).projectId, projectIds), isNull((table as typeof t.commitments).deletedAt)));
+  let people = 0;
+  for (const table of [t.interactions, t.meetings, t.resources]) {
+    const x = table as typeof t.interactions;
+    people += (await k.db.select({ id: x.id }).from(x).where(and(inArray(x.projectId, projectIds), isNull(x.deletedAt)))).length;
+  }
   return {
+    people,
     commitments: (await live(t.commitments)).length,
     resumeNotes: (await live(t.resumeNotes)).length,
     inboxItems: (await live(t.inboxItems)).length,
@@ -305,6 +315,15 @@ async function deleteProjectsQueries(k: Store, projectIds: string[], at: string)
       .set(gone)
       .where(and(isNull(t.listItems.deletedAt), inArray(t.listItems.listId, k.db.select({ id: t.lists.id }).from(t.lists).where(inArray(t.lists.projectId, projectIds))))),
     k.db.update(t.lists).set(gone).where(and(inArray(t.lists.projectId, projectIds), isNull(t.lists.deletedAt))),
+    // People stay. What was filed under these projects goes with them (ADR 0006).
+    k.db.update(t.personProjects).set(gone).where(and(inArray(t.personProjects.projectId, projectIds), isNull(t.personProjects.deletedAt))),
+    k.db.update(t.interactions).set(gone).where(and(inArray(t.interactions.projectId, projectIds), isNull(t.interactions.deletedAt))),
+    k.db.update(t.meetings).set(gone).where(and(inArray(t.meetings.projectId, projectIds), isNull(t.meetings.deletedAt))),
+    k.db
+      .update(t.shares)
+      .set(gone)
+      .where(and(isNull(t.shares.deletedAt), inArray(t.shares.resourceId, k.db.select({ id: t.resources.id }).from(t.resources).where(inArray(t.resources.projectId, projectIds))))),
+    k.db.update(t.resources).set(gone).where(and(inArray(t.resources.projectId, projectIds), isNull(t.resources.deletedAt))),
     ...projects.map((pr) => k.db.update(t.projects).set({ ...gone, slug: freed(pr.slug, pr.id) }).where(eq(t.projects.id, pr.id))),
     ...(await leaveIfInside(k, projectIds, at)),
   ];
@@ -334,10 +353,12 @@ async function openCount(k: Store, projectIds: string[]): Promise<number> {
 
 export const person: Command = {
   name: 'person',
-  usage: 'person rename @ravi "Ravi Kumar" | person merge @rav @ravi | people',
-  summary: 'List people, set their names, merge duplicates',
+  usage: 'person @ravi | person set @ravi [name:"..."] [role:"..."] [org:"..."] [location:"..."] [tz:...] [email:...] [url:...] [stage:...] [+client/project] | person rename @ravi "Ravi Kumar" | person merge @rav @ravi | people',
+  summary: 'One person’s brief and timeline; list people, edit profiles, merge duplicates',
   async run(k, p) {
-    const sub = p.words[0] ?? 'ls';
+    const sub = p.words[0] ?? (p.people.length ? 'show' : 'ls');
+    if (sub === 'show') return showPerson(k, onePerson(p, 'Example: person @ravi'));
+    if (sub === 'set') return setPerson(k, p);
     if (sub === 'ls') return listPeople(k);
     if (sub === 'rename') {
       const handle = p.people[0];
@@ -372,8 +393,17 @@ export const person: Command = {
         .from(t.commitments)
         .where(and(eq(t.commitments.personId, from.id), isNull(t.commitments.deletedAt)));
       const at = k.iso();
+      // Their history, plans and project places move too (ADR 0006).
+      const links = await linksOf(k, from.id);
+      const moves = [];
+      for (const l of links) moves.push(...(await linkQueries(k, into.id, l.projectId, l.stage)).queries);
       await k.batch([
         ...(self?.queries ?? []),
+        k.db.update(t.interactions).set({ personId: into.id, updatedAt: at }).where(eq(t.interactions.personId, from.id)),
+        k.db.update(t.meetings).set({ personId: into.id, updatedAt: at }).where(eq(t.meetings.personId, from.id)),
+        k.db.update(t.shares).set({ personId: into.id, updatedAt: at }).where(eq(t.shares.personId, from.id)),
+        k.db.update(t.personProjects).set({ deletedAt: at, updatedAt: at }).where(eq(t.personProjects.personId, from.id)),
+        ...moves,
         k.db.update(t.commitments).set({ personId: into.id, updatedAt: at }).where(eq(t.commitments.personId, from.id)),
         k.db.update(t.people).set({ deletedAt: at, updatedAt: at, handle: freed(from.handle, from.id) }).where(eq(t.people.id, from.id)),
         k.event('person', from.id, 'merged', { into: into.handle, commitments: moved.length }),
@@ -383,7 +413,7 @@ export const person: Command = {
         data({ from: from.handle, into: into.handle, commitments: moved.length }),
       ];
     }
-    throw new KeelError(`Unknown "person ${sub}".`, 'Try: people, person rename @ravi "Ravi Kumar", person merge @rav @ravi');
+    throw new KeelError(`Unknown "person ${sub}".`, 'Try: people, person @ravi, person set @ravi, person rename @ravi "Ravi Kumar", person merge @rav @ravi');
   },
 };
 

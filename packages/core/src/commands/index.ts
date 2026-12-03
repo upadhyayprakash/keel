@@ -5,6 +5,7 @@ import { goal } from './goals';
 import { list as listCommand } from './lists';
 import { helpCommand, theme } from './misc';
 import { meeting } from './meeting';
+import { ics, log, meet, res, share, who } from './people';
 import { client, person, project } from './manage';
 import { park, switchCommand } from './projects';
 import { review } from './review';
@@ -34,6 +35,12 @@ list.push(
   set,
   goal,
   listCommand,
+  log,
+  who,
+  meet,
+  res,
+  share,
+  ics,
   switchCommand,
   park,
   triage,

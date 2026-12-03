@@ -6,6 +6,9 @@ import { KeelError } from '../errors';
 import { parseRef } from '../parse';
 import { SELF, isSelf } from '../self';
 import type { Store } from '../store';
+import { formatWhen, localDay, moveToDay } from '../zones';
+import { readRemind } from './capture';
+import { longText } from './people';
 import { commitmentData, inboxData, projectData, projectSpan, refArg, type Command } from './shared';
 import { today as todayCommand } from './views';
 
@@ -64,7 +67,7 @@ export const renegotiate: Command = {
     await k.batch([
       k.db
         .update(t.commitments)
-        .set({ dueOn, renegotiatedCount: v.c.renegotiatedCount + 1, updatedAt: at })
+        .set({ ...(v.c.remindAt ? { remindAt: moveToDay(v.c.remindAt, dueOn) } : {}), dueOn, renegotiatedCount: v.c.renegotiatedCount + 1, updatedAt: at })
         .where(eq(t.commitments.id, v.c.id)),
       k.event('commitment', v.c.id, 'renegotiated', { from: v.c.dueOn, to: dueOn }),
     ]);
@@ -144,6 +147,15 @@ export const set: Command = {
       if (!dueOn) throw new KeelError(`Can't read the date "${p.kv.due}".`);
       changes.dueOn = dueOn;
     }
+    if (changes.dueOn && v.c.remindAt) changes.remindAt = moveToDay(v.c.remindAt, changes.dueOn);
+    if (p.kv.remind !== undefined) {
+      changes.remindAt = readRemind(k, p);
+      if (changes.remindAt && !p.kv.due) changes.dueOn = localDay(changes.remindAt);
+    }
+    const draft = await longText(p, 'draft');
+    if (draft !== undefined) changes.draft = draft || null;
+    if (p.flags.has('unless-reply')) changes.unlessReply = true;
+    if (p.flags.has('even-if-replied')) changes.unlessReply = false;
     if (p.kv.status !== undefined) {
       if (!(COMMITMENT_STATUSES as readonly string[]).includes(p.kv.status)) {
         throw new KeelError(`Unknown status "${p.kv.status}".`, `Use one of: ${COMMITMENT_STATUSES.join(', ')}`);
@@ -175,7 +187,13 @@ export const set: Command = {
 function describe(changes: Record<string, unknown>, today: string): string {
   return Object.entries(changes)
     .filter(([key]) => key !== 'closedAt')
-    .map(([key, value]) => `${key.replace(/Id$/, '')} ${key === 'dueOn' ? formatDay(String(value), today) : key.endsWith('Id') ? 'changed' : String(value)}`)
+    .map(([key, value]) => {
+      if (key === 'dueOn') return `due ${formatDay(String(value), today)}`;
+      if (key === 'remindAt') return value ? `reminder ${formatWhen(String(value), today)}` : 'reminder removed';
+      if (key === 'draft') return value ? 'draft saved' : 'draft removed';
+      if (key === 'unlessReply') return value ? 'only if no reply' : 'send even if they reply';
+      return `${key.replace(/Id$/, '')} ${key.endsWith('Id') ? 'changed' : String(value)}`;
+    })
     .join(', ');
 }
 

@@ -344,7 +344,7 @@ describe('export and import', () => {
     await run('list done l1 1');
     await run('list cover l1 --clear');
     const out = JSON.parse(await run('export'));
-    expect(out.version).toBe(3);
+    expect(out.version).toBe(4);
     expect(out.data.lists).toHaveLength(1);
     expect(out.data.listItems).toHaveLength(2);
     expect(out.data.projects.some((p: any) => p.isDefault)).toBe(true);

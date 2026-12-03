@@ -7,7 +7,7 @@ export interface Token {
   quoted: boolean;
 }
 
-export const KV_KEYS = ['due', 'from', 'status', 'title', 'where', 'next', 'unsure', 'theme', 'slug'] as const;
+export const KV_KEYS = ['due', 'from', 'status', 'title', 'where', 'next', 'unsure', 'theme', 'slug', 'at', 'tz', 'via', 'dir', 'for', 'link', 'text', 'textfile', 'remind', 'draft', 'draftfile', 'name', 'role', 'org', 'location', 'email', 'url', 'stage', 'out'] as const;
 export type KvKey = (typeof KV_KEYS)[number];
 
 export interface Parsed {

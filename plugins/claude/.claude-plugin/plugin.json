@@ -1,7 +1,7 @@
 {
   "name": "keel",
-  "version": "0.2.0",
-  "description": "Tell Claude what you owe and what you're waiting on, keep lists, set and finish goals, and ask what's on today. Uses the keel CLI with --json.",
+  "version": "0.3.0",
+  "description": "Tell Claude what you owe and what you're waiting on, keep lists and goals, track people, meetings and follow-ups, and ask what's on today. Uses the keel CLI with --json.",
   "author": {
     "name": "Prakash Upadhyay"
   },
@@ -15,6 +15,9 @@
     "todo",
     "deadlines",
     "lists",
-    "goals"
+    "goals",
+    "people",
+    "follow-ups",
+    "meetings"
   ]
 }

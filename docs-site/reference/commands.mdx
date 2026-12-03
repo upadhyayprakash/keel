@@ -25,6 +25,7 @@ Lands in the project you are working on unless you add `+client/project`.
 owe send pricing deck @ravi due:thu
 owe revised SOW @ravi due:mon +northwind/portal from:slack:https://acme.slack.com/archives/C1/p2
 owe contract review @priya due:+3d #legal
+owe send the follow-up @ravi remind:"fri 7:30pm" draft:"Does Saturday work?" --unless-reply
 ```
 
 ### wait
@@ -270,14 +271,18 @@ project delete p3
 
 ### person
 
-List people, set their names, merge duplicates.
+One person’s brief and timeline; list people, edit profiles, merge duplicates.
 
 ```text Usage
-person rename @ravi "Ravi Kumar" | person merge @rav @ravi | people
+person @ravi | person set @ravi [name:"..."] [role:"..."] [org:"..."] [location:"..."] [tz:...] [email:...] [url:...] [stage:...] [+client/project] | person rename @ravi "Ravi Kumar" | person merge @rav @ravi | people
 ```
+
+`person @ravi` is the brief: profile, meetings, next actions, timeline and what you shared. See [People and follow-ups](/guides/people).
 
 ```bash Examples
 people
+person @ravi
+person set @ravi name:"Ravi Kumar" role:CTO tz:Asia/Kolkata +acme/website
 person rename @ravi "Ravi Kumar"
 person merge @rav @ravi
 ```
@@ -377,6 +382,98 @@ list reset l1
 list archive l1
 list move l1 +acme/website
 list cover l1 ~/covers/groceries.svg dark:~/covers/groceries-dark.svg
+```
+
+## People
+
+### log
+
+Add a message, call or note to a person’s timeline.
+
+```text Usage
+log @ravi "accepted, offered Saturday" dir:in via:linkedin [at:"yesterday 9pm"] [text:"..."] [+client/project] | log rm n1
+```
+
+A `dir:in` entry drops follow-ups made with `--unless-reply`.
+
+```bash Examples
+log @ravi "offered Saturday" dir:in via:linkedin
+log @ravi "sent the proposal" dir:out via:email at:"yesterday 6pm" +acme/website
+log rm n3
+```
+
+### who
+
+People you are in touch with: stage, last contact, what’s next.
+
+```text Usage
+who [+client[/project]]
+```
+
+```bash Examples
+who
+who +acme
+who +acme/website
+```
+
+### meet
+
+Plan a meeting with someone, in both time zones.
+
+```text Usage
+meet @ravi "Intro call" at:"sat 9am" [tz:central] [for:20] [link:<url>] [+client/project] | meet ls [+client] [--all] | meet confirm|held|missed|cancel m1 | meet set m1 [at:"..."] [tz:...] [for:30] [link:...] [name:"..."]
+```
+
+Without `tz:` the time is yours. Both clocks are shown.
+
+```bash Examples
+meet @ravi "Intro call" at:"sat 9am" tz:central for:20
+meet ls
+meet confirm m1
+meet set m1 at:"sat 10am" link:https://meet.google.com/abc-defg-hij
+meet held m1
+```
+
+### res
+
+Files and links you build and share.
+
+```text Usage
+res add "Demo video" link:<url or path> [+client/project] | res ls [+client] | res set r1 [name:"..."] [link:...] | res rm r1
+```
+
+```bash Examples
+res add "Demo video" link:~/demo.mp4 +acme/website
+res ls
+res set r1 link:https://example.com/demo
+res rm r1
+```
+
+### share
+
+Record that you sent a resource to someone.
+
+```text Usage
+share <r1> @ravi [at:"yesterday"] [via:linkedin]
+```
+
+```bash Examples
+share r1 @ravi via:email
+```
+
+### ics
+
+Calendar file with alerts for meetings and timed follow-ups.
+
+```text Usage
+ics [@who] [+client] [out:<file.ics>]
+```
+
+Upcoming meetings and timed follow-ups, with alerts. Import the file into your calendar.
+
+```bash Examples
+ics out:~/keel.ics
+ics @ravi out:~/ravi.ics
 ```
 
 ## Data and settings

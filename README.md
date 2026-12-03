@@ -34,6 +34,7 @@ Status: v0.1.0 is on npm as [`@nouisi/keel`](https://www.npmjs.com/package/@noui
 - **Commitments:** "I owe" and "Waiting on", each with a person and a due date.
 - **Today:** at most 3 priorities, plus anything due or overdue.
 - **Clients and projects:** switch context in one command, with a resume note waiting for you.
+- **People:** a timeline per person, meetings across time zones, timed follow-ups with drafts, and what you shared.
 - **Weekly review:** a guided walk through every open loop, ending with a week summary.
 - **Terminal first, in two places:** the `keel` CLI, and the same terminal in your desktop browser (`keel serve`), with light and dark themes.
 - **Your data, your database:** a local SQLite file, or a hosted libSQL database such as Turso.

@@ -19,3 +19,6 @@ export * from './auth';
 export * from './totp';
 export * from './push';
 export * from './reminders';
+export * from './people';
+export { calendar, type CalendarEvent } from './ics';
+export { parseWhen, parseZone, formatWhen } from './zones';

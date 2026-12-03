@@ -27,6 +27,7 @@ Pick what the question needs:
 | for one client, project or person | `ls +acme`, `ls +acme/website`, `ls @ravi` |
 | one item or one project, with history or resume note | `show c12`, `show p3` |
 | upcoming deadlines over a period | `ls owe` and `ls wait`, then filter by `dueOn` yourself |
+| who I'm talking to, one person before a call, planned meetings (Keel 0.6.0 or newer) | `who` or `who +client`, `person @asha`, `meet ls` (`today` already lists meetings, reminders and people going quiet) |
 | how the week went | `summary week` |
 | what's in the inbox | `ls inbox` |
 | my goals, how a goal is going (Keel 0.5.0 or newer) | `goals`, `goal show g1` (`today` already lists active goals with their next step) |

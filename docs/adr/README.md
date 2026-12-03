@@ -11,5 +11,6 @@ Statuses: **Proposed** (open for discussion), **Accepted**, **Superseded by NNNN
 | [0003](0003-consistency-across-devices.md) | Consistency across devices: guarded writes at the single primary now, CRDT-ready data for a later offline mode | Proposed |
 | [0004](0004-goals.md) | Goals: a goal mode with a phone app served by `keel serve`, passkey login, a partner link with a PIN, no new hosted service | Accepted |
 | [0005](0005-lists.md) | Lists: lightweight plain and tracked lists under a project, with item states, reset, a default cover and safe reordering | Accepted |
+| [0006](0006-people.md) | People: a timeline per person, shared resources, meetings with time zones, timed follow-ups with drafts, calendar file reminders | Accepted |
 
 To add one, copy the structure of the latest record, take the next number, and add it to this table.

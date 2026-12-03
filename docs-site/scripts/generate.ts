@@ -25,7 +25,7 @@ interface CommandInfo {
 const EXAMPLES: Record<string, { examples: string[]; note?: string }> = {
   today: { examples: ['today', 'today +acme'], note: 'Shows the project you are working on, your focus, what is due or late, follow-ups, the next three days and projects going quiet.' },
   owe: {
-    examples: ['owe send pricing deck @ravi due:thu', 'owe revised SOW @ravi due:mon +northwind/portal from:slack:https://acme.slack.com/archives/C1/p2', 'owe contract review @priya due:+3d #legal'],
+    examples: ['owe send pricing deck @ravi due:thu', 'owe revised SOW @ravi due:mon +northwind/portal from:slack:https://acme.slack.com/archives/C1/p2', 'owe contract review @priya due:+3d #legal', 'owe send the follow-up @ravi remind:"fri 7:30pm" draft:"Does Saturday work?" --unless-reply'],
     note: 'Lands in the project you are working on unless you add `+client/project`.',
   },
   wait: { examples: ['wait design files @meera due:fri', 'wait API keys @tom due:tomorrow +northwind/portal'] },
@@ -55,7 +55,16 @@ const EXAMPLES: Record<string, { examples: string[]; note?: string }> = {
     note: 'Deleting shows what goes with the client and asks you to type its slug. `--yes` skips the question in scripts.',
   },
   project: { examples: ['project new acme/website "Website rebuild"', 'projects', 'project delete p3'] },
-  person: { examples: ['people', 'person rename @ravi "Ravi Kumar"', 'person merge @rav @ravi'] },
+  person: {
+    examples: ['people', 'person @ravi', 'person set @ravi name:"Ravi Kumar" role:CTO tz:Asia/Kolkata +acme/website', 'person rename @ravi "Ravi Kumar"', 'person merge @rav @ravi'],
+    note: '`person @ravi` is the brief: profile, meetings, next actions, timeline and what you shared. See [People and follow-ups](/guides/people).',
+  },
+  log: { examples: ['log @ravi "offered Saturday" dir:in via:linkedin', 'log @ravi "sent the proposal" dir:out via:email at:"yesterday 6pm" +acme/website', 'log rm n3'], note: 'A `dir:in` entry drops follow-ups made with `--unless-reply`.' },
+  who: { examples: ['who', 'who +acme', 'who +acme/website'] },
+  meet: { examples: ['meet @ravi "Intro call" at:"sat 9am" tz:central for:20', 'meet ls', 'meet confirm m1', 'meet set m1 at:"sat 10am" link:https://meet.google.com/abc-defg-hij', 'meet held m1'], note: 'Without `tz:` the time is yours. Both clocks are shown.' },
+  res: { examples: ['res add "Demo video" link:~/demo.mp4 +acme/website', 'res ls', 'res set r1 link:https://example.com/demo', 'res rm r1'] },
+  share: { examples: ['share r1 @ravi via:email'] },
+  ics: { examples: ['ics out:~/keel.ics', 'ics @ravi out:~/ravi.ics'], note: 'Upcoming meetings and timed follow-ups, with alerts. Import the file into your calendar.' },
   theme: { examples: ['theme', 'theme light', 'theme auto'] },
   export: { examples: ['export > keel-backup.json', 'export --md > keel.md'] },
   import: { examples: ['import keel-backup.json'], note: 'Only into an empty database, so nothing is ever overwritten.' },
@@ -121,6 +130,7 @@ const GROUPS: Array<[string, string[]]> = [
   ['Weekly', ['triage', 'review', 'summary']],
   ['Goals', ['goal']],
   ['Lists', ['list']],
+  ['People', ['log', 'who', 'meet', 'res', 'share', 'ics']],
   ['Data and settings', ['export', 'import', 'theme', 'help']],
 ];
 

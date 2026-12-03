@@ -4,7 +4,8 @@ import { resolve } from 'node:path';
 import { sql } from 'drizzle-orm';
 import { data, ok, s } from '../blocks';
 import { weekStart } from '../dates';
-import { whoName } from '../self';
+import { isSelf, whoName } from '../self';
+import { allResources, allShares, interactionsFor, meetingsFor, peopleById } from '../people';
 import * as t from '../db/schema';
 import { KeelError } from '../errors';
 import { goalRef, goalReview, listGoals } from '../goals';
@@ -12,8 +13,8 @@ import { listLists, listRef, progressOf, tagList } from '../lists';
 import type { CommitmentView, Store } from '../store';
 import type { Command } from './shared';
 
-/** 2 added goals, their steps and reviews (ADR 0004); 3 added lists and their items, and `projects.isDefault` (ADR 0005). Older files still import; an older Keel refuses a newer file instead of dropping data. */
-const EXPORT_VERSION = 3;
+/** 2 added goals, their steps and reviews (ADR 0004); 3 added lists and their items, and `projects.isDefault` (ADR 0005). 4 added people profiles, project links, interactions, resources, shares and meetings (ADR 0006). Older files still import; an older Keel refuses a newer file instead of dropping data. */
+const EXPORT_VERSION = 4;
 
 // Export keys, in insert order for import: parents before the rows that point at them.
 const TABLES = {
@@ -30,6 +31,11 @@ const TABLES = {
   goalReviews: t.goalReviews,
   lists: t.lists,
   listItems: t.listItems,
+  personProjects: t.personProjects,
+  interactions: t.interactions,
+  resources: t.resources,
+  shares: t.shares,
+  meetings: t.meetings,
   events: t.events,
   settings: t.settings,
 } as const;
@@ -102,7 +108,7 @@ export const importCommand: Command = {
 export type ExportCounts = Partial<Record<TableName, number>>;
 
 /** Rows that make a database "have data" (settings alone don't count). */
-const CONTENT = ['clients', 'projects', 'people', 'commitments', 'inboxItems', 'resumeNotes', 'goals', 'goalSteps', 'goalReviews', 'lists', 'listItems'] as const;
+const CONTENT = ['clients', 'projects', 'people', 'commitments', 'inboxItems', 'resumeNotes', 'goals', 'goalSteps', 'goalReviews', 'lists', 'listItems', 'personProjects', 'interactions', 'resources', 'shares', 'meetings'] as const;
 
 /** How many live rows each content table holds. */
 export async function contentCounts(k: Store): Promise<Record<(typeof CONTENT)[number], number>> {
@@ -280,6 +286,32 @@ async function markdown(k: Store): Promise<string> {
   }
 
   const projectPaths = new Map(projects.map((pv) => [pv.project.id, pv.path]));
+  const people = (await k.listPeople()).filter((x) => !isSelf(x.handle));
+  const timeline = await interactionsFor(k);
+  const meetings = await meetingsFor(k);
+  if (timeline.length || meetings.length) {
+    out.push('', '## People');
+    for (const x of people) {
+      const own = timeline.filter((i) => i.personId === x.id);
+      const planned = meetings.filter((m) => m.personId === x.id);
+      if (!own.length && !planned.length) continue;
+      out.push('', `### ${x.name} (@${x.handle})`, '');
+      const facts = [x.role, x.org, x.location, x.email, x.url].filter(Boolean);
+      if (facts.length) out.push(facts.join(' · '), '');
+      for (const i of own) out.push(`- **n${i.refNo}** ${i.at} ${i.direction} via ${i.channel}: ${i.summary}${i.body ? ` · "${i.body.replace(/\n/g, ' ')}"` : ''}`);
+      for (const m of planned) out.push(`- **m${m.refNo}** ${m.startsAt} ${m.title} · ${m.status}${m.link ? ` · ${m.link}` : ''}`);
+    }
+  }
+  const resources = await allResources(k);
+  if (resources.length) {
+    const shares = await allShares(k);
+    const handles = await peopleById(k);
+    out.push('', '## Resources', '');
+    for (const r of resources) {
+      const to = shares.filter((x) => x.resourceId === r.id).map((x) => `@${handles.get(x.personId)?.handle ?? '?'}`);
+      out.push(`- **r${r.refNo}** ${r.title}${r.location ? ` · ${r.location}` : ''}${r.projectId && projectPaths.get(r.projectId) ? ` · ${projectPaths.get(r.projectId)}` : ''}${to.length ? ` · shared with ${to.join(' ')}` : ''}`);
+    }
+  }
   out.push('', '## Inbox', '');
   if (inbox.length === 0) out.push('_Empty._');
   for (const item of inbox) {

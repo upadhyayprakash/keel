@@ -24,6 +24,7 @@ Then, in Claude Code:
 | `/keel:capture <plain words>` | Turns what you say into `owe`, `wait`, `in`, `done`, `renegotiate`, `nudge`, `set` and `park` commands and runs them |
 | `/keel:lists <plain words>` | Starts lists, adds and ticks off items, sets item states, reorders, resets a list you reuse, archives or moves it. Needs Keel 0.5.0 or newer |
 | `/keel:goals <plain words>` | Sets a goal (after asking you for what done looks like, the deadline, the obstacle, your if-then plan and the steps), marks steps done, closes or drops it with a review. Needs Keel 0.5.0 or newer |
+| `/keel:people <what happened or what to plan>` | Logs conversations (also from a chat screenshot), plans meetings, sets timed follow-ups with drafts, records what you shared, briefs you before a call and writes a calendar file. Needs Keel 0.6.0 or newer |
 | `/keel:today [+client or @person]` | Reads today, what's due or late, what you're waiting on, your goals and lists, or one project's resume note. Read only |
 
 Claude also uses them without the slash command when you say things like "remind me to send Ravi the deck Thursday", "what do I owe Meera?", "add milk to my grocery list" or "I did step 2 of my running goal".
