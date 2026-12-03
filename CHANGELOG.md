@@ -4,6 +4,26 @@ All notable changes to Keel. The format follows [Keep a Changelog](https://keepa
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-03
+
+People: timelines, meetings and timed follow-ups. Your data migrates by itself the first time you run this version.
+
+### Added
+
+- **People** ([ADR 0006](docs/adr/0006-people.md)): keep what happens with each person you talk to about a project.
+  - `person @asha` is a brief: profile, project stage, meetings, next actions with their drafts, a timeline and what you shared. `person set` edits the profile, and `who +client` lists everyone with their stage, last contact and what's next.
+  - `log @asha "offered Saturday" dir:in via:linkedin` adds a message, call or note to the timeline.
+  - `res add` and `share r1 @asha` record the files and links you made and who got them.
+  - `meet @asha at:"sat 9am" tz:central link:<url>` plans a meeting and shows both clocks.
+  - `owe` and `set` take `remind:"fri 7:30pm"`, `draft:` and `--unless-reply`. A reply you log drops the follow-ups that only mattered while they stayed silent.
+  - `ics out:~/keel.ics` writes meetings and timed follow-ups to a calendar file with alerts.
+  - `today` shows meetings, reminders and people going quiet.
+- **Claude Code plugin 0.3.0**: `/keel:people` logs from your words or a chat screenshot, plans meetings and follow-ups and briefs you before a call.
+
+### Changed
+
+- Export version 4 carries people data. Older exports still import. If you sync several devices, update them all.
+
 ## [0.5.0] - 2026-11-16
 
 Goals, phone login and Lists. Your data migrates by itself the first time you run this version (a daily backup is in `~/.keel/backups`).
@@ -104,8 +124,8 @@ The first release: one command language in your terminal and in the browser.
 - Shell completion for zsh and bash: `keel completion zsh|bash`.
 - Storage on libSQL: a local SQLite file by default, ready for a libSQL server or Turso later. CI runs the core tests on a file and on a libSQL server.
 
-[Unreleased]: https://github.com/upadhyayprakash/keel/compare/v0.4.0...HEAD
-[Unreleased]: https://github.com/upadhyayprakash/keel/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/upadhyayprakash/keel/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/upadhyayprakash/keel/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/upadhyayprakash/keel/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/upadhyayprakash/keel/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/upadhyayprakash/keel/compare/v0.3.0...v0.3.1
